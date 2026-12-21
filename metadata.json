@@ -1,0 +1,6 @@
+{
+  "name": "Filecraft",
+  "description": "Grid-based file and format converter tools with independent workspaces and an admin catalog manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

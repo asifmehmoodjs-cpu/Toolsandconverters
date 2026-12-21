@@ -1,0 +1,203 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'asifmehmoodjs@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['PDF', 'Images', 'Documents', 'Data', 'Utilities'];
+    }
+
+    function isValidIcon(icon) {
+      return icon in [
+        'FileImage',
+        'Image',
+        'FileText',
+        'FileType2',
+        'Minimize2',
+        'Eraser',
+        'RefreshCw',
+        'Layers',
+        'Braces',
+        'Table2',
+        'Code2',
+        'FilePlus2',
+        'ExternalLink',
+        'Scissors',
+        'Wrench'
+      ];
+    }
+
+    function isValidEngine(engine) {
+      return engine in [
+        'pdf-to-jpg',
+        'jpg-to-pdf',
+        'pdf-to-word',
+        'word-to-pdf',
+        'image-compressor',
+        'background-remover',
+        'image-converter',
+        'pdf-merge-split',
+        'csv-to-json',
+        'json-formatter',
+        'text-to-pdf',
+        'markdown-to-html',
+        'external-link'
+      ];
+    }
+
+    function isValidExternalUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https://.*'));
+    }
+
+    function isValidTool(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'category', 'shortDescription', 'longDescription',
+          'inputFormat', 'outputFormat', 'icon', 'engine', 'targetFormat',
+          'defaultQuality', 'externalUrl', 'published', 'featured', 'order',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'slug', 'category', 'shortDescription', 'longDescription',
+          'inputFormat', 'outputFormat', 'icon', 'engine', 'targetFormat',
+          'defaultQuality', 'externalUrl', 'published', 'featured', 'order',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && isValidCategory(data.category)
+        && data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 180
+        && data.longDescription is string && data.longDescription.size() <= 1200
+        && data.inputFormat is string && data.inputFormat.size() >= 1 && data.inputFormat.size() <= 40
+        && data.outputFormat is string && data.outputFormat.size() >= 1 && data.outputFormat.size() <= 40
+        && isValidIcon(data.icon)
+        && isValidEngine(data.engine)
+        && data.targetFormat is string && data.targetFormat.size() <= 20
+        && (data.defaultQuality is int || data.defaultQuality is float) && data.defaultQuality >= 10 && data.defaultQuality <= 100
+        && isValidExternalUrl(data.externalUrl)
+        && data.published is bool
+        && data.featured is bool
+        && (data.order is int || data.order is float) && data.order >= 0 && data.order <= 10000
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogConfig(data) {
+      return data.keys().hasAll(['initialized', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['initialized', 'updatedBy', 'updatedAt'])
+        && data.initialized is bool
+        && data.updatedBy is string && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['email', 'note', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'note', 'addedBy', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.note is string && data.note.size() <= 200
+        && data.addedBy is string && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    match /tools/{toolId} {
+      allow get: if isValidId(toolId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(toolId)
+        && isValidTool(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(toolId)
+        && isValidTool(incoming())
+        && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'category', 'shortDescription', 'longDescription',
+          'inputFormat', 'outputFormat', 'icon', 'engine', 'targetFormat',
+          'defaultQuality', 'externalUrl', 'published', 'featured', 'order',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(toolId) && isAdmin();
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && configId == 'catalog';
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(configId)
+        && configId == 'catalog'
+        && isValidCatalogConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(configId)
+        && configId == 'catalog'
+        && isValidCatalogConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['initialized', 'updatedBy', 'updatedAt'])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isVerifiedUser() && isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming())
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming())
+        && isAdmin()
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'note']);
+      allow delete: if isVerifiedUser() && isValidId(adminUid) && isAdmin();
+    }
+  }
+}

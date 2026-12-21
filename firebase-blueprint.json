@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "ToolItem": {
+      "title": "ToolItem",
+      "description": "A catalog entry for a file converter or utility tool shown on the Filecraft grid and its independent tool page.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display title of the tool."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique identifier for the independent tool route."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PDF", "Images", "Documents", "Data", "Utilities"],
+          "description": "Primary grid filter category."
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Brief summary displayed on the tool grid card."
+        },
+        "longDescription": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Detailed guidance displayed on the independent tool workspace page."
+        },
+        "inputFormat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Accepted source format label (e.g. PDF, JPG/PNG, DOCX)."
+        },
+        "outputFormat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Produced output format label (e.g. DOCX, PDF, WebP)."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "enum": [
+            "FileImage",
+            "Image",
+            "FileText",
+            "FileType2",
+            "Minimize2",
+            "Eraser",
+            "RefreshCw",
+            "Layers",
+            "Braces",
+            "Table2",
+            "Code2",
+            "FilePlus2",
+            "ExternalLink",
+            "Scissors",
+            "Wrench"
+          ],
+          "description": "Lucide icon identifier rendered on the card and workspace header."
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "pdf-to-jpg",
+            "jpg-to-pdf",
+            "pdf-to-word",
+            "word-to-pdf",
+            "image-compressor",
+            "background-remover",
+            "image-converter",
+            "pdf-merge-split",
+            "csv-to-json",
+            "json-formatter",
+            "text-to-pdf",
+            "markdown-to-html",
+            "external-link"
+          ],
+          "description": "Client-side processing engine wired to the independent tool page."
+        },
+        "targetFormat": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional preset output format for image converter or export engines."
+        },
+        "defaultQuality": {
+          "type": "number",
+          "description": "Optional preset compression quality between 10 and 100."
+        },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional HTTPS URL used only when engine is external-link."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Controls public visibility on the main grid."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Highlights priority tools at the top of the catalog."
+        },
+        "order": {
+          "type": "number",
+          "description": "Numeric sort priority (0 to 10000)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable Firebase Auth UID of the admin who created the tool."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every modification."
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "category",
+        "shortDescription",
+        "longDescription",
+        "inputFormat",
+        "outputFormat",
+        "icon",
+        "engine",
+        "targetFormat",
+        "defaultQuality",
+        "externalUrl",
+        "published",
+        "featured",
+        "order",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogConfig": {
+      "title": "CatalogConfig",
+      "description": "Tracks whether the Firestore tools catalog has been initialized by an admin.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean",
+          "description": "When true, the public grid reads strictly from Firestore tools."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who initialized or updated catalog config."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["initialized", "updatedBy", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Grants admin privileges to manage tools and catalog settings.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Email address associated with the admin UID."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional label describing the admin role."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable UID of the admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of grant."
+        }
+      },
+      "required": ["email", "note", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/tools/{toolId}": {
+      "schema": {
+        "$ref": "#/entities/ToolItem"
+      },
+      "description": "Publicly readable published tools catalog; full CRUD restricted to verified admins."
+    },
+    "/config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogConfig"
+      },
+      "description": "Catalog initialization flag; readable by anyone via get, writable by verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminMember"
+      },
+      "description": "Admin role directory with PII email strictly restricted to admins."
+    }
+  }
+}
